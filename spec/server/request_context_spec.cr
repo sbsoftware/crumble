@@ -34,6 +34,12 @@ private class BrowserScopedReplacementCookieRequestContext < Crumble::Server::Re
   end
 end
 
+private class ConsentAwareRefreshCookieRequestContext < BrowserScopedReplacementCookieRequestContext
+  def refreshed_session_cookie_max_age
+    stored_session? ? session_cookie_max_age : nil
+  end
+end
+
 describe Crumble::Server::RequestContext do
   describe "#initialize" do
     it "sets a session cookie without storing a session when the request has no session cookie" do
@@ -97,6 +103,23 @@ describe Crumble::Server::RequestContext do
       cookie = original_response.cookies[Crumble::Server::RequestContext::SESSION_COOKIE_NAME]
       cookie.value.should eq(session_id.to_s)
       cookie.max_age.should eq(2.hours)
+    end
+
+    it "uses the refresh hook with access to the current session ID" do
+      session_id = Crumble::Server::SessionKey.generate
+      original_request = HTTP::Request.new("GET", "/dummy", nil, nil)
+      original_request.cookies[Crumble::Server::RequestContext::SESSION_COOKIE_NAME] = session_id.to_s
+      original_response = HTTP::Server::Response.new(IO::Memory.new)
+      original_context = HTTP::Server::Context.new(original_request, original_response)
+
+      ConsentAwareRefreshCookieRequestContext.new(original_context)
+      cookie = original_response.cookies[Crumble::Server::RequestContext::SESSION_COOKIE_NAME]
+      cookie.value.should eq(session_id.to_s)
+      cookie.max_age.should be_nil
+
+      ConsentAwareRefreshCookieRequestContext.session_store.set(Crumble::Server::Session.new(session_id))
+      ConsentAwareRefreshCookieRequestContext.new(original_context)
+      original_response.cookies[Crumble::Server::RequestContext::SESSION_COOKIE_NAME].max_age.should eq(2.hours)
     end
 
     it "allows only new and replacement cookie lifetimes to be overridden" do
