@@ -65,6 +65,11 @@ class Crumble::Server::RequestContext
     session_cookie_max_age
   end
 
+  # Override this method to change the lifetime of automatically refreshed session cookies
+  def refreshed_session_cookie_max_age
+    session_cookie_max_age
+  end
+
   # Reissue the current session cookie, retaining its ID and configured attributes
   def refresh_session_cookie(max_age = session_cookie_max_age) : Nil
     write_session_cookie(session_id, max_age)
@@ -108,8 +113,10 @@ class Crumble::Server::RequestContext
     session_key = if cookie = request.cookies[SESSION_COOKIE_NAME]?
                     if uuid = UUID.parse?(cookie.value)
                       session_key = SessionKey.new(uuid)
+                      # The refresh hook may consult the current session while choosing a lifetime.
+                      @session_id = session_key
                       # Reissuing an existing cookie makes max-age relative to the latest request.
-                      write_session_cookie(session_key, session_cookie_max_age)
+                      write_session_cookie(session_key, refreshed_session_cookie_max_age)
                       session_key
                     else
                       # Bad client cookies should not break requests that never touch sessions.
