@@ -10,4 +10,16 @@ if [ -f "$SCRIPT_DIR/.env" ]; then
 fi
 
 cd "$SCRIPT_DIR" || exit 1
-exec "$SCRIPT_DIR/lib/crumble/src/watch.sh" "__CRUMBLE_NAME__" "__CRUMBLE_PORT__"
+
+# Bind mounts need polling on Docker Desktop, but Linux can use filesystem events.
+case "${CRUMBLE_WATCH_POLL:-auto}" in
+  1) set -- --poll ;;
+  0) set -- ;;
+  *)
+    case "$(uname -s)" in
+      Darwin|MINGW*|MSYS*|CYGWIN*|Windows*) set -- --poll ;;
+      *) set -- ;;
+    esac
+    ;;
+esac
+exec "$SCRIPT_DIR/lib/crumble/src/watch.sh" "__CRUMBLE_NAME__" "__CRUMBLE_PORT__" "$@"
