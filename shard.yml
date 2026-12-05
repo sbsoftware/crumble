@@ -11,6 +11,9 @@ dependencies:
   js:
     github: sbsoftware/js.cr
     version: ">= 1.8.0"
+  opentelemetry-api:
+    github: wyhaines/opentelemetry-api.cr
+    version: "< 1.0.0"
   opentelemetry-sdk:
     github: wyhaines/opentelemetry-sdk.cr
 
