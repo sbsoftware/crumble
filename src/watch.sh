@@ -1,6 +1,16 @@
 #!/usr/bin/env sh
 
 if [ "$1" = "--docker-run" ]; then
+  # Source shell configuration on each launch so quoting and expansions match
+  # local mode without relying on Docker's different env-file parser.
+  if [ -f .env ]; then
+    set -a
+    . ./.env
+    set +a
+  fi
+  export DATABASE_URL="${DATABASE_URL:-sqlite3://./data.db}"
+  export ORMA_CONTINUOUS_MIGRATION="${ORMA_CONTINUOUS_MIGRATION:-1}"
+  export LOG_LEVEL="${LOG_LEVEL:-trace}"
   exec crystal run --error-trace "$2" -- -p "$3"
 fi
 
@@ -15,7 +25,7 @@ if [ "$1" = "--docker-container" ]; then
   fi
 
   echo "watchexec missing in image; running without restart-on-change. Install watchexec in the development image to enable automatic restarts." >&2
-  exec crystal run --error-trace "$SRC_FILENAME" -- -p "$PORT"
+  exec sh "$0" --docker-run "$SRC_FILENAME" "$PORT"
 fi
 
 PROJ_FILENAME=$1
@@ -23,10 +33,6 @@ PORT=$2
 SRC_FILENAME="src/$PROJ_FILENAME.cr"
 BIN_FILENAME="bin/$PROJ_FILENAME"
 WATCH_SCRIPT=${0#"$PWD"/}
-
-export DATABASE_URL="${DATABASE_URL:-sqlite3://./data.db}"
-export ORMA_CONTINUOUS_MIGRATION="${ORMA_CONTINUOUS_MIGRATION:-1}"
-export LOG_LEVEL="${LOG_LEVEL:-trace}"
 
 if [ -f "Dockerfile" ] && command -v docker > /dev/null 2>&1 && docker info > /dev/null 2>&1; then
   IMAGE_NAME="$PROJ_FILENAME-development"
@@ -48,7 +54,7 @@ if [ -f "Dockerfile" ] && command -v docker > /dev/null 2>&1 && docker info > /d
 
   # Event variables are empty for the initial run, while later events identify
   # whether the image definition changed or only the container environment did.
-  watchexec -r -w Dockerfile -w .env --emit-events-to=environment --no-vcs-ignore "EVENT_PATHS=\"\$WATCHEXEC_COMMON_PATH:\$WATCHEXEC_CREATED_PATH:\$WATCHEXEC_WRITTEN_PATH:\$WATCHEXEC_REMOVED_PATH:\$WATCHEXEC_RENAMED_PATH\"; if [ \"\$EVENT_PATHS\" = '::::' ] || printf '%s\\n' \"\$EVENT_PATHS\" | grep -q 'Dockerfile'; then docker build -t '$IMAGE_NAME' . || exit; fi; if [ -f .env ]; then set -a; . ./.env; set +a; fi; (docker rm -f '$CONTAINER_NAME' > /dev/null 2>&1 || true) && docker run --rm --name '$CONTAINER_NAME' -e DATABASE_URL -e ORMA_CONTINUOUS_MIGRATION -e LOG_LEVEL -v '$PWD:/workspace' -w /workspace $PUBLISH_PORT '$IMAGE_NAME' sh '$WATCH_SCRIPT' --docker-container '$SRC_FILENAME' '$PORT'" &
+  watchexec -r -w Dockerfile -w .env --emit-events-to=environment --no-vcs-ignore "EVENT_PATHS=\"\$WATCHEXEC_COMMON_PATH:\$WATCHEXEC_CREATED_PATH:\$WATCHEXEC_WRITTEN_PATH:\$WATCHEXEC_REMOVED_PATH:\$WATCHEXEC_RENAMED_PATH\"; if [ \"\$EVENT_PATHS\" = '::::' ] || printf '%s\\n' \"\$EVENT_PATHS\" | grep -q 'Dockerfile'; then docker build -t '$IMAGE_NAME' . || exit; fi; (docker rm -f '$CONTAINER_NAME' > /dev/null 2>&1 || true) && docker run --rm --name '$CONTAINER_NAME' -e DATABASE_URL -e ORMA_CONTINUOUS_MIGRATION -e LOG_LEVEL -v '$PWD:/workspace' -w /workspace $PUBLISH_PORT '$IMAGE_NAME' sh '$WATCH_SCRIPT' --docker-container '$SRC_FILENAME' '$PORT'" &
   WATCH_PID=$!
 
   echo "Press Ctrl+C to stop"
@@ -56,6 +62,15 @@ if [ -f "Dockerfile" ] && command -v docker > /dev/null 2>&1 && docker info > /d
   wait "$WATCH_PID"
   exit
 fi
+
+if [ -f .env ]; then
+  set -a
+  . ./.env
+  set +a
+fi
+export DATABASE_URL="${DATABASE_URL:-sqlite3://./data.db}"
+export ORMA_CONTINUOUS_MIGRATION="${ORMA_CONTINUOUS_MIGRATION:-1}"
+export LOG_LEVEL="${LOG_LEVEL:-trace}"
 
 watchexec -r -w src -w lib -e cr --no-vcs-ignore "crystal build --error-trace $SRC_FILENAME -o $BIN_FILENAME" &
 COMPILE_PID=$!
