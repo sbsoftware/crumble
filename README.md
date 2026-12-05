@@ -31,6 +31,8 @@ require "./resources/**"
 Crumble::Server.start
 ```
 
+The generated `watch.sh` loads the project's optional `.env` as shell code and exports its assignments. Use shell quoting for values with spaces, for example `GREETING="hello world"`. Project assignments override inherited values; unset or empty `DATABASE_URL`, `ORMA_CONTINUOUS_MIGRATION`, and `LOG_LEVEL` receive the framework defaults. In Docker mode, `.env` is sourced inside the container on each application launch, and changing it restarts the container. Expansions in `.env` therefore use the container environment; the three framework variables are forwarded from the host when set. In local mode, `.env` is loaded when the watcher starts.
+
 ### Pages
 
 `Crumble::Page` handles GET requests and automatically derives its route from the class name (`ArticlesPage` → `/articles`). Declare markup directly on the page with `template do ... end`; Crumble will render it into the response and wrap it in an optional layout.
