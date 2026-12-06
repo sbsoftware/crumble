@@ -31,7 +31,9 @@ require "./resources/**"
 Crumble::Server.start
 ```
 
-The generated `watch.sh` loads the project's optional `.env` as shell code and exports its assignments. Use shell quoting for values with spaces, for example `GREETING="hello world"`. Project assignments override inherited values; unset or empty `DATABASE_URL`, `ORMA_CONTINUOUS_MIGRATION`, and `LOG_LEVEL` receive the framework defaults. In Docker mode, `.env` is sourced inside the container on each application launch, and changing it restarts the container. Expansions in `.env` therefore use the container environment; the three framework variables are forwarded from the host when set. In local mode, `.env` is loaded when the watcher starts.
+The generated `watch.sh` loads the project's optional `.env` as shell code and exports its assignments. Use shell quoting for values with spaces, for example `GREETING="hello world"`. Project assignments override inherited values; unset or empty `DATABASE_URL`, `ORMA_CONTINUOUS_MIGRATION`, and `LOG_LEVEL` receive the framework defaults. In Docker mode, `.env` is sourced inside the container on each application launch, and changing it restarts the container. Application settings are expanded in the container environment; the three framework variables are forwarded from the host when set. In local mode, `.env` is loaded when the watcher starts.
+
+Docker source watching uses polling by default on macOS and Windows, and filesystem events on Linux. Set `CRUMBLE_WATCH_POLL=1` or `CRUMBLE_WATCH_POLL=0` to override this at watcher startup. To read this setting, the Docker watcher also sources `.env` in a separate host-side shell at startup; other assignments from that evaluation are not exported to the watcher.
 
 ### Pages
 
