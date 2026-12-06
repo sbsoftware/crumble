@@ -35,15 +35,24 @@ fi
 
 PROJ_FILENAME=$1
 PORT=$2
-POLL_FLAG=""
-if [ "$3" = "--poll" ]; then
-  POLL_FLAG="--poll"
-fi
 SRC_FILENAME="src/$PROJ_FILENAME.cr"
 BIN_FILENAME="bin/$PROJ_FILENAME"
 WATCH_SCRIPT=${0#"$PWD"/}
 
 if [ -f "Dockerfile" ] && command -v docker > /dev/null 2>&1 && docker info > /dev/null 2>&1; then
+  # Read the host-side override without exporting project settings to Docker.
+  WATCH_POLL=$(if [ -f .env ]; then . ./.env > /dev/null; fi; printf '%s' "${CRUMBLE_WATCH_POLL:-auto}")
+  POLL_FLAG=""
+  case "$WATCH_POLL" in
+    1) POLL_FLAG="--poll" ;;
+    0) ;;
+    *)
+      # Docker Desktop bind mounts need polling; Linux can use filesystem events.
+      case "$(uname -s)" in
+        Darwin|MINGW*|MSYS*|CYGWIN*|Windows*) POLL_FLAG="--poll" ;;
+      esac
+      ;;
+  esac
   IMAGE_NAME="$PROJ_FILENAME-development"
   CONTAINER_NAME="$PROJ_FILENAME-development"
   PUBLISH_PORT=""
